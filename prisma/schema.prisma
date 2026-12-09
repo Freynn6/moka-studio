@@ -1,0 +1,93 @@
+// 本地开发用 SQLite；生产把 provider 换成 postgresql，Json 字段改回 Json 类型。
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  createdAt DateTime @default(now())
+  assets    Asset[]
+  jobs      Job[]
+  works     Work[]
+}
+
+model SmsCode {
+  id        String   @id @default(cuid())
+  phone     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+  ip        String?
+
+  @@index([phone, createdAt])
+}
+
+model Asset {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       String // upload | retouched | generated | idphoto | sheet
+  storageKey String
+  mime       String
+  width      Int
+  height     Int
+  aigc       Boolean   @default(false)
+  meta       String    @default("{}")
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Job {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       String // idphoto | retouch | creative
+  status     String      @default("queued") // queued | running | succeeded | failed
+  units      Int         @default(1) // 计入每日额度的数量
+  input      String
+  output     String?
+  error      String?
+  createdAt  DateTime    @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+  calls      ModelCall[]
+
+  @@index([userId, type, createdAt])
+  @@index([status, createdAt])
+}
+
+model ModelCall {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  provider  String
+  op        String
+  latencyMs Int
+  images    Int
+  ok        Boolean
+  error     String?
+  createdAt DateTime @default(now())
+}
+
+model Work {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         String // card | creative | idphoto
+  title        String
+  data         String   @default("{}")
+  coverAssetId String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
